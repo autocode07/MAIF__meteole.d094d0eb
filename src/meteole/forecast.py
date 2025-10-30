@@ -821,7 +821,8 @@ class WeatherForecast(ABC):
 
         return sorted(common_forecast_horizons)
 
-    def _validate_forecast_horizons(self, coverage_ids: list[str], forecast_horizons: list[int]) -> list[str]:
+    def _validate_forecast_horizons(self, coverage_ids: list[str],
+        forecast_horizons: list[int]) -> list[str]:
         """(Protected)
         Validate forecast_horizons for a list of coverage IDs.
 
@@ -832,12 +833,15 @@ class WeatherForecast(ABC):
         Returns:
             List of invalid coverage IDs.
         """
-        indicator_forecast_horizons = self._get_forecast_horizons(coverage_ids)
-
-        invalid_coverage_ids = [
-            coverage_id
-            for coverage_id, times in zip(coverage_ids, indicator_forecast_horizons)
-            if not set(forecast_horizons).issubset(times)
-        ]
-
+        invalid_coverage_ids = []
+    
+        for coverage_id in coverage_ids:
+            available_forecast_horizons = self.get_coverage_description(coverage_id)["forecast_horizons"]
+        
+            # Check if all requested forecast_horizons are available for this coverage_id
+            for fh in forecast_horizons:
+                if fh not in available_forecast_horizons:
+                    invalid_coverage_ids.append(coverage_id)
+                    break
+    
         return invalid_coverage_ids
