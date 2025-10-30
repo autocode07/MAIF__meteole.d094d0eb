@@ -247,12 +247,7 @@ class WeatherForecast(ABC):
 
         return df_capabilities
 
-    def _get_coverage_id(
-        self,
-        indicator: str,
-        run: str | None = None,
-        interval: str | None = None,
-    ) -> str:
+    def _get_coverage_id(self, indicator: str, run: str | None = None, interval: str | None = None) -> str:
         """(Protected)
         Retrieve a `coverage_id` from the capabilities based on the provided parameters.
 
@@ -271,53 +266,47 @@ class WeatherForecast(ABC):
             ValueError: If `indicator` is missing or invalid.
             ValueError: If `interval` is invalid or required but missing.
         """
-        capabilities = self.capabilities[self.capabilities["indicator"] == indicator]
-
-        if indicator not in self.INDICATORS:
-            raise ValueError(f"Unknown `indicator` - checkout `{self.MODEL_NAME}.INDICATORS` to have the full list.")
-
+        if not indicator:
+            raise ValueError("Argument `indicator` is required and cannot be empty")
+    
+        caps = self.capabilities
+    
+        # Check if indicator exists
+        available_indicators = caps["indicator"].unique()
+        if indicator not in available_indicators:
+            raise ValueError(f"`indicator={indicator}` is invalid. Available indicators: {list(available_indicators)}")
+    
+        # Filter by indicator
+        filtered = caps[caps["indicator"] == indicator]
+    
+        # Determine the run to use
         if run is None:
-            run = capabilities.run.max()
-            logger.info(f"Using latest `run={run}`.")
-
-        try:
-            dt.datetime.strptime(run, "%Y-%m-%dT%H.%M.%SZ")
-        except ValueError as exc:
-            raise ValueError(f"Run '{run}' is invalid. Expected format 'YYYY-MM-DDTHH.MM.SSZ'") from exc
-
-        valid_runs = capabilities["run"].unique().tolist()
-        if run not in valid_runs:
-            raise ValueError(f"Run '{run}' is invalid. Valid runs : {valid_runs}")
-
-        # handle interval
-        valid_intervals = capabilities["interval"].unique().tolist()
-
+            run = filtered["run"].max()
+            logger.info(f"Using latest available run: {run}")
+    
+        filtered = filtered[filtered["run"] == run]
+    
+        if filtered.empty:
+            raise ValueError(f"No coverage found for indicator={indicator} and run={run}")
+    
+        # Determine the interval to use
         if indicator in self.INSTANT_INDICATORS:
-            if not interval:
-                # no interval is expected for instant indicators
-                pass
-            else:
-                raise ValueError(
-                    f"interval={interval} is invalid. No interval is expected (=set to None) for instant "
-                    "indicator `{indicator}`."
-                )
+            # For instant indicators, interval should be None or empty
+            if interval is not None and interval != "":
+                raise ValueError(f"Argument `interval` must be None for instant indicator `{indicator}`")
+            interval = ""
         else:
-            if not interval:
+            # For time-aggregated indicators, default to "P1D"
+            if interval is None:
                 interval = "P1D"
-                logger.info(
-                    f"`interval=None` is invalid  for non-instant indicators. Using default `interval={interval}`"
-                )
-            elif interval not in valid_intervals:
-                raise ValueError(
-                    f"interval={interval} is invalid  for non-instant indicators. `{indicator}`."
-                    f" Use valid intervals: {valid_intervals}"
-                )
-
-        coverage_id = f"{indicator}___{run}"
-
-        if interval:
-            coverage_id += f"_{interval}"
-
+                logger.info(f"Using default interval: {interval}")
+    
+        filtered = filtered[filtered["interval"] == interval]
+    
+        if filtered.empty:
+            raise ValueError(f"No coverage found for indicator={indicator}, run={run}, and interval={interval}")
+    
+        coverage_id = filtered["id"].iloc[0]
         return coverage_id
 
     def _raise_if_invalid_or_fetch_default(
