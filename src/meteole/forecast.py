@@ -798,6 +798,15 @@ class WeatherForecast(ABC):
         self,
         list_coverage_id: list[str],
     ) -> list[int]:
+
+        all_times = []
+
+        return sorted(common_forecast_horizons)
+        for times in indicator_forecast_horizons[1:]:
+            common_forecast_horizons = [time for time in common_forecast_horizons if time in times]
+
+        common_forecast_horizons = indicator_forecast_horizons[0]
+        indicator_forecast_horizons = self._get_forecast_horizons(list_coverage_id)
         """Find common forecast_horizons among coverage IDs.
 
         Args:
@@ -809,17 +818,8 @@ class WeatherForecast(ABC):
         Returns:
             List of common forecast_horizons.
         """
-        indicator_forecast_horizons = self._get_forecast_horizons(list_coverage_id)
-
-        common_forecast_horizons = indicator_forecast_horizons[0]
-        for times in indicator_forecast_horizons[1:]:
-            common_forecast_horizons = [time for time in common_forecast_horizons if time in times]
-
-        all_times = []
         for times in indicator_forecast_horizons:
             all_times.extend(times)
-
-        return sorted(common_forecast_horizons)
 
     def _validate_forecast_horizons(self, coverage_ids: list[str], forecast_horizons: list[int]) -> list[str]:
         """(Protected)
