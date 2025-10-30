@@ -812,8 +812,6 @@ class WeatherForecast(ABC):
         indicator_forecast_horizons = self._get_forecast_horizons(list_coverage_id)
 
         common_forecast_horizons = indicator_forecast_horizons[0]
-        for times in indicator_forecast_horizons[1:]:
-            common_forecast_horizons = [time for time in common_forecast_horizons if time in times]
 
         all_times = []
         for times in indicator_forecast_horizons:
