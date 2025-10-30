@@ -212,40 +212,53 @@ class WeatherForecast(ABC):
         Returns:
             DataFrame all the details.
         """
-
-        logger.info("Fetching all available coverages...")
-
-        capabilities = self._fetch_capabilities()
-        df_capabilities = pd.DataFrame(capabilities["wcs:Capabilities"]["wcs:Contents"]["wcs:CoverageSummary"])
-        df_capabilities = df_capabilities.rename(
-            columns={
-                "wcs:CoverageId": "id",
-                "ows:Title": "title",
-                "wcs:CoverageSubtype": "subtype",
-            }
-        )
-        df_capabilities["indicator"] = [coverage_id.split("___")[0] for coverage_id in df_capabilities["id"]]
-        df_capabilities["run"] = [
-            coverage_id.split("___")[1].split("Z")[0] + "Z" for coverage_id in df_capabilities["id"]
-        ]
-        df_capabilities["interval"] = [
-            coverage_id.split("___")[1].split("Z")[1].strip("_") for coverage_id in df_capabilities["id"]
-        ]
-
-        nb_indicators = len(df_capabilities["indicator"].unique())
-        nb_coverage_ids = df_capabilities.shape[0]
-        runs = df_capabilities["run"].unique()
-
-        logger.info(
-            f"\n"
-            f"\t Successfully fetched {nb_coverage_ids} coverages,\n"
-            f"\t representing {nb_indicators} different indicators,\n"
-            f"\t across the last {len(runs)} runs (from {runs.min()} to {runs.max()}).\n"
-            f"\n"
-            f"\t Default run for `get_coverage`: {runs.max()})"
-        )
-
-        return df_capabilities
+        raw_capabilities = self._fetch_capabilities()
+    
+        # Extract coverage descriptions
+        coverage_descriptions = raw_capabilities.get("wcs:Capabilities", {}).get("wcs:Contents", {}).get("wcs:CoverageDescription", [])
+    
+        # Ensure it's a list (in case there's only one coverage)
+        if isinstance(coverage_descriptions, dict):
+            coverage_descriptions = [coverage_descriptions]
+    
+        # Parse each coverage ID to extract indicator, run, and interval
+        data = []
+        for coverage in coverage_descriptions:
+            coverage_id = coverage.get("wcs:CoverageId", "")
+        
+            # Parse coverage_id format: INDICATOR___RUN or INDICATOR___RUN_INTERVAL
+            parts = coverage_id.split("___")
+            if len(parts) >= 2:
+                indicator = parts[0]
+                remainder = parts[1]
+            
+                # Check if there's an interval (format: RUN_INTERVAL)
+                if "_" in remainder and remainder.startswith("P"):
+                    # Has interval at the end (e.g., "2024-01-01T00.00.00Z_P1D")
+                    run_and_interval = remainder.rsplit("_", 1)
+                    run = run_and_interval[0]
+                    interval = run_and_interval[1]
+                elif "_P" in remainder:
+                    # Interval starts with P in the middle
+                    match_idx = remainder.rfind("_P")
+                    run = remainder[:match_idx]
+                    interval = remainder[match_idx + 1:]
+                else:
+                    # No interval
+                    run = remainder
+                    interval = None
+            
+                data.append({
+                    "coverage_id": coverage_id,
+                    "indicator": indicator,
+                    "run": run,
+                    "interval": interval,
+                })
+    
+        # Create DataFrame
+        df = pd.DataFrame(data)
+    
+        return df
 
     def _get_coverage_id(
         self,
