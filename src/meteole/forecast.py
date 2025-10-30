@@ -323,6 +323,17 @@ class WeatherForecast(ABC):
     def _raise_if_invalid_or_fetch_default(
         self, param_name: str, inputs: list[int] | None, availables: list[int]
     ) -> list[int]:
+        if inputs:
+            for input_value in inputs:
+                if input_value not in availables:
+                    raise ValueError(f"`{param_name}={inputs}` is invalid. Available {param_name}: {availables}")
+        else:
+            inputs = availables[:1] or [
+                -1
+            ]  # using [-1] make sure we have an iterable. Using None makes things too complicated with mypy...
+            if inputs[0] != -1:
+                logger.info(f"Using `{param_name}={inputs}`")
+        return inputs
         """(Protected)
         Checks validity of `inputs`.
 
@@ -340,17 +351,6 @@ class WeatherForecast(ABC):
         Raises:
             ValueError: If any of the inputs are not in `availables`.
         """
-        if inputs:
-            for input_value in inputs:
-                if input_value not in availables:
-                    raise ValueError(f"`{param_name}={inputs}` is invalid. Available {param_name}: {availables}")
-        else:
-            inputs = availables[:1] or [
-                -1
-            ]  # using [-1] make sure we have an iterable. Using None makes things too complicated with mypy...
-            if inputs[0] != -1:
-                logger.info(f"Using `{param_name}={inputs}`")
-        return inputs
 
     def _fetch_capabilities(self) -> dict[Any, Any]:
         """Fetch the model capabilities.
