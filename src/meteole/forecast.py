@@ -205,48 +205,6 @@ class WeatherForecast(ABC):
 
         return pd.concat(df_list, axis=0).reset_index(drop=True)
 
-    def _build_capabilities(self) -> pd.DataFrame:
-        """(Protected)
-        Fetch and build the model capabilities.
-
-        Returns:
-            DataFrame all the details.
-        """
-
-        logger.info("Fetching all available coverages...")
-
-        capabilities = self._fetch_capabilities()
-        df_capabilities = pd.DataFrame(capabilities["wcs:Capabilities"]["wcs:Contents"]["wcs:CoverageSummary"])
-        df_capabilities = df_capabilities.rename(
-            columns={
-                "wcs:CoverageId": "id",
-                "ows:Title": "title",
-                "wcs:CoverageSubtype": "subtype",
-            }
-        )
-        df_capabilities["indicator"] = [coverage_id.split("___")[0] for coverage_id in df_capabilities["id"]]
-        df_capabilities["run"] = [
-            coverage_id.split("___")[1].split("Z")[0] + "Z" for coverage_id in df_capabilities["id"]
-        ]
-        df_capabilities["interval"] = [
-            coverage_id.split("___")[1].split("Z")[1].strip("_") for coverage_id in df_capabilities["id"]
-        ]
-
-        nb_indicators = len(df_capabilities["indicator"].unique())
-        nb_coverage_ids = df_capabilities.shape[0]
-        runs = df_capabilities["run"].unique()
-
-        logger.info(
-            f"\n"
-            f"\t Successfully fetched {nb_coverage_ids} coverages,\n"
-            f"\t representing {nb_indicators} different indicators,\n"
-            f"\t across the last {len(runs)} runs (from {runs.min()} to {runs.max()}).\n"
-            f"\n"
-            f"\t Default run for `get_coverage`: {runs.max()})"
-        )
-
-        return df_capabilities
-
     def _get_coverage_id(
         self,
         indicator: str,
@@ -614,62 +572,6 @@ class WeatherForecast(ABC):
             else []
         )
         return features
-
-    def get_combined_coverage(
-        self,
-        indicator_names: list[str],
-        runs: list[str | None] | None = None,
-        heights: list[int] | None = None,
-        pressures: list[int] | None = None,
-        intervals: list[str | None] | None = None,
-        lat: tuple = FRANCE_METRO_LATITUDES,
-        long: tuple = FRANCE_METRO_LONGITUDES,
-        forecast_horizons: list[int] | None = None,
-        temp_dir: str | None = None,
-    ) -> pd.DataFrame:
-        """
-        Get a combined DataFrame of coverage data for multiple indicators and different runs.
-
-        This method retrieves and aggregates coverage data for specified indicators, with options
-        to filter by height, pressure, and forecast_horizon. It returns a concatenated DataFrame
-        containing the coverage data for all provided runs.
-
-        Args:
-            indicator_names (list[str]): A list of indicator names to retrieve data for.
-            runs (list[str]): A list of runs for each indicator. Format should be "YYYY-MM-DDTHH:MM:SSZ".
-            heights (list[int] | None): A list of heights in meters to filter by (default is None).
-            pressures (list[int] | None): A list of pressures in hPa to filter by (default is None).
-            intervals (list[str] | None): A list of aggregation periods (default is None).
-                    Must be `None` or "" for instant indicators ; otherwise, raises an exception.
-                    Defaults to 'P1D' for time-aggregated indicators.
-            lat (tuple): The latitude range as (min_latitude, max_latitude). Defaults to FRANCE_METRO_LATITUDES.
-            long (tuple): The longitude range as (min_longitude, max_longitude). Defaults to FRANCE_METRO_LONGITUDES.
-            forecast_horizons (list[int] | None): A list of forecast horizon values in hours. Defaults to None.
-            temp_dir (str | None): Directory to store the temporary file. Defaults to None.
-
-        Returns:
-            pd.DataFrame: A combined DataFrame containing coverage data for all specified runs and indicators.
-
-        Raises:
-            ValueError: If the length of `heights` does not match the length of `indicator_names`.
-        """
-        if runs is None:
-            runs = [None]
-        coverages = [
-            self._get_combined_coverage_for_single_run(
-                indicator_names=indicator_names,
-                run=run,
-                lat=lat,
-                long=long,
-                heights=heights,
-                pressures=pressures,
-                intervals=intervals,
-                forecast_horizons=forecast_horizons,
-                temp_dir=temp_dir,
-            )
-            for run in runs
-        ]
-        return pd.concat(coverages, axis=0).reset_index(drop=True)
 
     def _get_combined_coverage_for_single_run(
         self,
