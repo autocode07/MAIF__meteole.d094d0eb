@@ -403,10 +403,24 @@ class WeatherForecast(ABC):
         params = {
             "service": "WCS",
             "version": "2.0.1",
-            "coverageid": coverage_id,
+            "coverageId": coverage_id,
         }
-        response = self._client.get(url, params=params)
-        return xmltodict.parse(response.text)
+        try:
+            response = self._client.get(url, params=params)
+        except MissingDataError as e:
+            logger.error(f"Error fetching the coverage description: {e}")
+            logger.error(f"URL: {url}")
+            logger.error(f"Params: {params}")
+            raise e
+
+        xml = response.text
+
+        try:
+            return xmltodict.parse(xml)
+        except MissingDataError as e:
+            logger.error(f"Error parsing the XML response: {e}")
+            logger.error(f"Response: {xml}")
+            raise e
 
     def _grib_bytes_to_df(
         self,
