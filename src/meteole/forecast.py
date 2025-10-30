@@ -788,11 +788,11 @@ class WeatherForecast(ABC):
         Returns:
             List of times for each coverage ID.
         """
-        indicator_times: list[list[int]] = []
+        forecast_horizons_list = []
         for coverage_id in coverage_ids:
-            times = self.get_coverage_description(coverage_id)["forecast_horizons"]
-            indicator_times.append(times)
-        return indicator_times
+            description = self.get_coverage_description(coverage_id)
+            forecast_horizons_list.append(description["forecast_horizons"])
+        return forecast_horizons_list
 
     def find_common_forecast_horizons(
         self,
