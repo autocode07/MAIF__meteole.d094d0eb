@@ -27,7 +27,7 @@ if find_spec("cfgrib") is None:
 logger = logging.getLogger(__name__)
 
 
-class WeatherForecast(ABC):
+class WeatherForecast():
     """(Abstract)
     Base class for weather forecast models.
 
