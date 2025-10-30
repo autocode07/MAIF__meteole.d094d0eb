@@ -161,34 +161,6 @@ class MeteoFranceClient(BaseClient):
 
         raise GenericMeteofranceApiError(f"Failed to get a successful response from API after {attempt} retries")
 
-    def _connect(self):
-        """(Protected)
-        Connect to the Meteo-France API.
-
-        Note:
-        If the API key is provided, it is used to authenticate the user.
-        If the token is provided, it is used to authenticate the user.
-        If the application ID is provided, a token is requested from the API.
-        """
-        if self._api_key is None and self._token is None:
-            if self._application_id is None:
-                raise ValueError("api_key or token or application_id must be provided")
-
-            # Connection with application_id
-            self._token = self._get_token()
-
-        if self._api_key is not None:
-            logger.debug("using api key")
-
-            # Connection with api_key
-            self._session.headers.update({"apikey": self._api_key})
-
-        else:
-            logger.debug("using token")
-
-            # Connection with token
-            self._session.headers.update({"Authorization": f"Bearer {self._token}"})
-
     def _get_token(self) -> str:
         """(Protected)
         Request a token from the Meteo-France API.
